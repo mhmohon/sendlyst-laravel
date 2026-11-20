@@ -3,6 +3,7 @@
 namespace Sendlyst\Laravel\Console;
 
 use Illuminate\Console\Command;
+use Throwable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Sendlyst\Dto\SyncResult;
@@ -64,6 +65,16 @@ class SyncCommand extends Command
             }
         }
 
+        if (! $this->option('dry-run')) {
+            try {
+                if ($sendlyst->describe(force: true)) {
+                    $this->line('Sent '.count($sendlyst->meters()).' meter(s) to Sendlyst.');
+                }
+            } catch (Throwable $e) {
+                $this->warn('Could not send meters to Sendlyst: '.$e->getMessage());
+            }
+        }
+
         // Plans and people before what refers to them.
         usort($models, fn (string $a, string $b) => $this->rank($sendlyst, $a) <=> $this->rank($sendlyst, $b));
 
@@ -120,6 +131,8 @@ class SyncCommand extends Command
             $payloads = $rows
                 ->filter(fn (Model $row): bool => $sendlyst->shouldSync($row))
                 ->map(fn (Model $row): array => $sendlyst->recordPayload($row))
+                // Not a record: a logged webhook that moved no money, a payment with no amount.
+                ->filter(fn (array $payload): bool => ($payload['external_id'] ?? '') !== '')
                 ->values()
                 ->all();
 

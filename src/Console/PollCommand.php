@@ -35,20 +35,29 @@ class PollCommand extends Command
         }
 
         if (! $this->option('watch')) {
-            return $this->pollOnce($client);
+            return $this->pollOnce($sendlyst, $client);
         }
 
         $interval = max(5, (int) $this->option('interval'));
         $this->info("Polling Sendlyst every {$interval}s. Ctrl+C to stop.");
 
         while (true) { // @phpstan-ignore while.alwaysTrue
-            $this->pollOnce($client);
+            $this->pollOnce($sendlyst, $client);
             sleep($interval);
         }
     }
 
-    private function pollOnce(SendlystClient $client): int
+    private function pollOnce(SendlystManager $sendlyst, SendlystClient $client): int
     {
+        try {
+            // Meters changed in config since the last send: tell Sendlyst.
+            if ($sendlyst->describe()) {
+                $this->line('Sent meters to Sendlyst.', verbosity: 'v');
+            }
+        } catch (Throwable $e) {
+            $this->warn('Could not send meters to Sendlyst: '.$e->getMessage());
+        }
+
         try {
             $command = $client->connection()['pending_command'] ?? null;
         } catch (Throwable $e) {
