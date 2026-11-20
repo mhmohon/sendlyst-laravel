@@ -1,0 +1,68 @@
+<?php
+
+namespace Sendlyst\Laravel;
+
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
+use Sendlyst\Config;
+use Sendlyst\Laravel\Console\PollCommand;
+use Sendlyst\Laravel\Console\StatusCommand;
+use Sendlyst\Laravel\Console\SyncCommand;
+use Sendlyst\SendlystClient;
+
+class SendlystServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->mergeConfigFrom(__DIR__.'/../config/sendlyst.php', 'sendlyst');
+
+        $this->app->singleton(SendlystClient::class, function (Application $app): SendlystClient {
+            $config = $app['config']['sendlyst'];
+
+            return new SendlystClient(new Config(
+                apiKey: (string) ($config['api_key'] ?? ''),
+                baseUrl: (string) ($config['base_url'] ?? ''),
+                timeout: (int) ($config['timeout'] ?? 10),
+                maxRetries: (int) ($config['max_retries'] ?? 3),
+                group: ($config['group'] ?? null) ?: null,
+                userAgent: 'engagehub-laravel/'.SendlystClient::VERSION,
+            ));
+        });
+
+        $this->app->singleton(SendlystManager::class);
+    }
+
+    public function boot(): void
+    {
+        $this->publishes([
+            __DIR__.'/../config/sendlyst.php' => config_path('sendlyst.php'),
+        ], 'sendlyst-config');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SyncCommand::class, StatusCommand::class, PollCommand::class]);
+
+            // "Sync existing data" in Sendlyst waits for this check-in.
+            $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+                if (config('sendlyst.poll.enabled', true) && config('sendlyst.enabled', true)) {
+                    $schedule->command('sendlyst:poll')
+                        ->everyMinute()
+                        ->withoutOverlapping(120)
+                        ->runInBackground();
+                }
+            });
+        }
+
+        // Config-registered models get the observer without needing the
+        // trait (trait models register themselves in bootSyncsToSendlyst).
+        foreach ($this->app->make(SendlystManager::class)->configuredModels() as $class) {
+            if (class_exists($class) && ! in_array(
+                Concerns\SyncsToSendlyst::class,
+                class_uses_recursive($class),
+                true,
+            )) {
+                $class::observe(SendlystModelObserver::class);
+            }
+        }
+    }
+}

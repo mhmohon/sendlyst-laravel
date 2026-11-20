@@ -1,0 +1,54 @@
+{
+    "name": "sendlyst/laravel",
+    "description": "Laravel bridge for the Sendlyst SDK: model observers, queued sync jobs, and an sendlyst:sync backfill command.",
+    "version": "0.3.0",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["sendlyst", "laravel", "sdk", "sync"],
+    "require": {
+        "php": "^8.3",
+        "illuminate/console": "^10.0|^11.0|^12.0|^13.0",
+        "illuminate/database": "^10.0|^11.0|^12.0|^13.0",
+        "illuminate/queue": "^10.0|^11.0|^12.0|^13.0",
+        "illuminate/support": "^10.0|^11.0|^12.0|^13.0",
+        "sendlyst/sendlyst-php": "^0.3"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^9.0|^10.0|^11.0|^12.0"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../sendlyst-php",
+            "options": { "symlink": true }
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "Sendlyst\\Laravel\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Sendlyst\\Laravel\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Sendlyst\\Laravel\\SendlystServiceProvider"
+            ],
+            "aliases": {
+                "Sendlyst": "Sendlyst\\Laravel\\Facades\\Sendlyst"
+            }
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true
+    }
+}
