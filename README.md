@@ -100,6 +100,20 @@ php artisan sendlyst:sync --dry-run                        # count without sendi
 
 Chunked (500/request), rate-limit aware, resumable, exits non-zero if any rows were rejected.
 
+## "Sync existing data" from Sendlyst
+
+Clicking **Sync existing data** on Sendlyst's Integrations page runs the backfill in your app:
+
+- **Pushed (0.4+):** Sendlyst calls `POST /sendlyst/commands` on your app at once. The request is
+  signed with the SHA-256 of your API key, so there is nothing extra to configure; the backfill runs
+  on the queue (`SENDLYST_QUEUE`), so a **queue worker** must be running. The URL is `APP_URL` +
+  `/sendlyst/commands` and must be reachable from Sendlyst (override with `SENDLYST_COMMANDS_URL`,
+  turn off with `SENDLYST_COMMANDS=false`).
+- **Polled (backup):** `sendlyst:poll` runs every minute from your scheduler and picks up any
+  command the push could not deliver. Keep `schedule:run` in your cron.
+
+A command runs once, whichever way it arrives.
+
 ## Track events
 
 ```php

@@ -63,6 +63,19 @@ return [
         'enabled' => env('SENDLYST_POLL', true),
     ],
 
+    /*
+    | Pushed commands: Sendlyst calls POST <url> (signed with a hash of the API
+    | key) when someone clicks "Sync existing data", so it starts at once; the
+    | backfill runs on the queue above, so a queue worker must be running.
+    | The poll stays as the backup. url defaults to APP_URL + path and must be
+    | reachable from Sendlyst; set SENDLYST_COMMANDS=false to stay poll-only.
+    */
+    'commands' => [
+        'enabled' => env('SENDLYST_COMMANDS', true),
+        'path' => env('SENDLYST_COMMANDS_PATH', 'sendlyst/commands'),
+        'url' => env('SENDLYST_COMMANDS_URL'),
+    ],
+
     'sync' => [
 
         /*

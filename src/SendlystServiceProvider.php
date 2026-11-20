@@ -9,6 +9,7 @@ use Sendlyst\Config;
 use Sendlyst\Laravel\Console\PollCommand;
 use Sendlyst\Laravel\Console\StatusCommand;
 use Sendlyst\Laravel\Console\SyncCommand;
+use Sendlyst\Laravel\Http\CommandController;
 use Sendlyst\SendlystClient;
 
 class SendlystServiceProvider extends ServiceProvider
@@ -27,14 +28,45 @@ class SendlystServiceProvider extends ServiceProvider
                 maxRetries: (int) ($config['max_retries'] ?? 3),
                 group: ($config['group'] ?? null) ?: null,
                 userAgent: 'engagehub-laravel/'.SendlystClient::VERSION,
+                commandUrl: self::commandUrl($config),
             ));
         });
 
         $this->app->singleton(SendlystManager::class);
     }
 
+    /**
+     * Where Sendlyst can push commands to this app, or null when they are off.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    public static function commandUrl(array $config): ?string
+    {
+        if (! ($config['commands']['enabled'] ?? true)) {
+            return null;
+        }
+
+        $url = $config['commands']['url'] ?? null;
+
+        if (is_string($url) && $url !== '') {
+            return $url;
+        }
+
+        $app = rtrim((string) config('app.url'), '/');
+
+        return $app === '' ? null : $app.'/'.ltrim((string) ($config['commands']['path'] ?? 'sendlyst/commands'), '/');
+    }
+
     public function boot(): void
     {
+        // No web middleware: the request is signed, and there is no session or CSRF token.
+        if (config('sendlyst.commands.enabled', true)) {
+            $this->app['router']->post(
+                ltrim((string) config('sendlyst.commands.path', 'sendlyst/commands'), '/'),
+                CommandController::class,
+            )->name('sendlyst.commands');
+        }
+
         $this->publishes([
             __DIR__.'/../config/sendlyst.php' => config_path('sendlyst.php'),
         ], 'sendlyst-config');
