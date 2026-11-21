@@ -106,6 +106,31 @@ class RecordKindsTest extends TestCase
             && $job->record['contact'] === ['external_id' => '43'] && ! isset($job->record['plan']));
     }
 
+    public function test_a_reference_can_be_a_list_of_candidates_limited_by_when(): void
+    {
+        Queue::fake();
+        // Rows of one origin ("manual") hold the plan's id; the rest point at it by title.
+        config()->set('sendlyst.sync.models.'.Membership::class.'.plan', [
+            ['when' => ['state' => 'manual'], 'from' => 'package_id', 'lookup' => Package::class, 'by' => 'id'],
+            ['from' => 'state', 'lookup' => Package::class, 'by' => 'title'],
+        ]);
+
+        $gold = Package::create(['title' => 'gold']);
+        $silver = Package::create(['title' => 'silver']);
+        Membership::create(['member_id' => 42, 'state' => 'manual', 'package_id' => $silver->id]);
+        Membership::create(['member_id' => 43, 'state' => 'gold', 'package_id' => $silver->id]);
+        Membership::create(['member_id' => 44, 'state' => 'manual', 'package_id' => 0]);
+
+        Queue::assertPushed(SyncRecordToSendlyst::class, fn ($job) => $job->kind === 'subscription'
+            && $job->record['contact'] === ['external_id' => '42'] && $job->record['plan'] === ['external_id' => (string) $silver->id]);
+        // 'when' does not match, so package_id is ignored and the title lookup wins.
+        Queue::assertPushed(SyncRecordToSendlyst::class, fn ($job) => $job->kind === 'subscription'
+            && $job->record['contact'] === ['external_id' => '43'] && $job->record['plan'] === ['external_id' => (string) $gold->id]);
+        // No candidate finds a row: no plan, never the first plan by accident.
+        Queue::assertPushed(SyncRecordToSendlyst::class, fn ($job) => $job->kind === 'subscription'
+            && $job->record['contact'] === ['external_id' => '44'] && ! isset($job->record['plan']));
+    }
+
     public function test_objects_and_plans_go_to_their_endpoints_inline(): void
     {
         config(['sendlyst.dispatch' => 'sync']);
@@ -158,6 +183,28 @@ class RecordKindsTest extends TestCase
         foreach ($this->transport->requests as $request) {
             $this->assertSame('backfill', json_decode($request['body'], true)['mode']);
         }
+    }
+
+    public function test_a_failed_backfill_reports_the_bad_reference_with_the_row_and_the_trace(): void
+    {
+        config(['sendlyst.enabled' => false]);
+        $membership = Membership::create(['member_id' => 1, 'package_id' => 1, 'state' => 'live']);
+        config(['sendlyst.enabled' => true]);
+        config(['sendlyst.sync.models' => [Membership::class => ['as' => 'subscription', 'contact' => 'member_id',
+            'plan' => ['from' => 'package_id', 'lookup' => 'App\\Models\\Missing']]]]);
+
+        $this->transport->queueJson(200, ['ok' => true]); // running
+        $this->transport->queueJson(200, ['ok' => true]); // failed
+
+        $this->assertSame('failed', $this->app->make(\Sendlyst\Laravel\CommandRunner::class)->run(['id' => 'cmd-9', 'type' => 'backfill']));
+
+        $failed = json_decode((string) end($this->transport->requests)['body'], true);
+        $this->assertSame('failed', $failed['status']);
+        $this->assertStringContainsString("'lookup' class App\\Models\\Missing does not exist", $failed['message']);
+        $this->assertStringContainsString(Membership::class, $failed['message']);
+        $this->assertStringContainsString('While syncing: '.Membership::class.', id '.$membership->id, $failed['details']);
+        $this->assertStringContainsString('InvalidArgumentException', $failed['details']);
+        $this->assertStringContainsString('#0 ', $failed['details']);
     }
 
     public function test_an_unknown_kind_is_a_clear_error(): void

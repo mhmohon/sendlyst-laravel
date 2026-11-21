@@ -317,6 +317,12 @@ class SendlystManager
             return null;
         }
 
+        // Compare as text: MySQL turns `varchar_col = 0` into a numeric comparison where every
+        // non-numeric string equals 0, so an integer 0 would match the first plan with a text code.
+        if (is_int($value) || is_float($value)) {
+            $value = (string) $value;
+        }
+
         return $class::query()->where($by, $value)->first();
     }
 
@@ -364,8 +370,35 @@ class SendlystManager
      * The external id a reference points at: an attribute holding it, or a
      * lookup (['from' => column here, 'lookup' => Model::class, 'by' => column
      * there]) that finds the related row and uses its Sendlyst external id.
+     *
+     * A list of references is tried in order and the first that finds a row wins; a reference with
+     * 'when' => [attribute => value or list of values] is only tried on rows that match it, for
+     * tables where rows of different origins point at the plan in different columns.
      */
     private function reference(Model $model, mixed $ref): ?string
+    {
+        $candidates = is_array($ref) && array_is_list($ref) ? $ref : [$ref];
+
+        foreach ($candidates as $candidate) {
+            if (is_array($candidate) && isset($candidate['when'])) {
+                if (! $this->matchesOnly($model, (array) $candidate['when'])) {
+                    continue;
+                }
+
+                unset($candidate['when']);
+                $candidate = $candidate['attribute'] ?? $candidate;
+            }
+
+            if (($found = $this->singleReference($model, $candidate)) !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
+    /** One reference: an attribute name, or a ['from', 'lookup', 'by'] lookup. */
+    private function singleReference(Model $model, mixed $ref): ?string
     {
         if (is_string($ref)) {
             $value = $model->getAttribute($ref);
@@ -373,8 +406,23 @@ class SendlystManager
             return $value === null || $value === '' ? null : (string) $value;
         }
 
-        if (! is_array($ref) || ! isset($ref['from'], $ref['lookup']) || ! is_a($ref['lookup'], Model::class, true)) {
-            throw new InvalidArgumentException('A reference is an attribute name or [\'from\' => ..., \'lookup\' => Model::class, \'by\' => ...].');
+        $problem = match (true) {
+            ! is_array($ref) => 'it is a '.get_debug_type($ref),
+            ! isset($ref['from']) => "'from' is missing",
+            ! isset($ref['lookup']) => "'lookup' is missing",
+            ! is_string($ref['lookup']) || ! class_exists($ref['lookup']) => "'lookup' class ".(is_string($ref['lookup']) ? $ref['lookup'] : get_debug_type($ref['lookup'])).' does not exist',
+            ! is_a($ref['lookup'], Model::class, true) => "'lookup' {$ref['lookup']} is not an Eloquent model",
+            default => null,
+        };
+
+        if ($problem !== null) {
+            throw new InvalidArgumentException(sprintf(
+                'Bad reference in config/sendlyst.php for %s: %s. Got %s. A reference is an attribute name, '
+                ."['from' => column, 'lookup' => Model::class, 'by' => column], or a list of those.",
+                $model::class,
+                $problem,
+                json_encode($ref, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: get_debug_type($ref),
+            ));
         }
 
         $value = $model->getAttribute($ref['from']);
@@ -450,6 +498,11 @@ class SendlystManager
      *   and divide / multiply by another attribute: 'amount_cents|divide:app_count',
      *   or a lookup when the model points at it by another column:
      *   'plan' => ['from' => 'variant_id', 'lookup' => Plan::class, 'by' => 'variant_id'],
+     *   or a list tried in order, each optionally limited to some rows with 'when':
+     *   'plan' => [
+     *       ['when' => ['type' => 'warriorplus'], 'from' => 'product_id', 'lookup' => Plan::class, 'by' => 'id'],
+     *       ['from' => 'variant_id', 'lookup' => Plan::class, 'by' => 'variant_id'],
+     *   ],
      *   'attributes' => [attribute, ...]
      *
      * @param  array<string, mixed>  $mapping
