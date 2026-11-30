@@ -35,6 +35,8 @@ class TrackSendlystEvent implements ShouldQueue
 
     public function handle(SendlystClient $client): void
     {
+        app(\Sendlyst\Laravel\SendlystManager::class)->ensureConfigured();
+
         try {
             $result = $client->events()->trackBatch([$this->event]);
         } catch (ValidationException $e) {

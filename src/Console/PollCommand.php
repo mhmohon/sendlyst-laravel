@@ -3,6 +3,7 @@
 namespace Sendlyst\Laravel\Console;
 
 use Sendlyst\SendlystClient;
+use Sendlyst\Laravel\Checkin;
 use Sendlyst\Laravel\CommandRunner;
 use Sendlyst\Laravel\SendlystManager;
 use Illuminate\Console\Command;
@@ -29,7 +30,7 @@ class PollCommand extends Command
     public function handle(SendlystManager $sendlyst, SendlystClient $client): int
     {
         if (! $sendlyst->enabled()) {
-            $this->error('Sendlyst is disabled or SENDLYST_API_KEY is missing.');
+            $this->error($sendlyst->disabledReason());
 
             return self::FAILURE;
         }
@@ -50,16 +51,8 @@ class PollCommand extends Command
     private function pollOnce(SendlystManager $sendlyst, SendlystClient $client): int
     {
         try {
-            // Meters changed in config since the last send: tell Sendlyst.
-            if ($sendlyst->describe()) {
-                $this->line('Sent meters to Sendlyst.', verbosity: 'v');
-            }
-        } catch (Throwable $e) {
-            $this->warn('Could not send meters to Sendlyst: '.$e->getMessage());
-        }
-
-        try {
-            $command = $client->connection()['pending_command'] ?? null;
+            // Reports models and meters, keeps a new mapping from Sendlyst, answers a preview.
+            $command = $this->laravel->make(Checkin::class)->run()['pending_command'] ?? null;
         } catch (Throwable $e) {
             $this->error('Sendlyst check-in failed: '.$e->getMessage());
 

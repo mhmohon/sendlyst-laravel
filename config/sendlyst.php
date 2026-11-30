@@ -17,10 +17,13 @@ return [
     |--------------------------------------------------------------------------
     | In Sendlyst: Integrations → Connect an app. The key it shows once has
     | events:write, contacts:write and contacts:read. base_url is the
-    | versioned API root, e.g. https://your-sendlyst-host/api/v1.
+    | versioned API root, e.g. https://your-sendlyst-host/api/v1. Both are
+    | required: without either one the SDK stays off rather than sending to
+    | a wrong host. Queue workers read them at start, so restart them (e.g.
+    | php artisan horizon:terminate) after setting or changing either.
     */
     'api_key' => env('SENDLYST_API_KEY'),
-    'base_url' => env('SENDLYST_BASE_URL', 'https://sendlyst.example.com/api/v1'),
+    'base_url' => env('SENDLYST_BASE_URL'),
 
     /*
     | Only for a key that is not tied to a group (a workspace-wide key): the
@@ -74,6 +77,25 @@ return [
         'enabled' => env('SENDLYST_COMMANDS', true),
         'path' => env('SENDLYST_COMMANDS_PATH', 'sendlyst/commands'),
         'url' => env('SENDLYST_COMMANDS_URL'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Set up sync from Sendlyst
+    |--------------------------------------------------------------------------
+    | Sendlyst's "Set up sync" lists this app's models (table and column names,
+    | never values) so someone can pick what to sync and match the columns there,
+    | without editing this file. Password, token, secret and similar columns,
+    | and each model's $hidden ones, are never listed or read.
+    |
+    | models: null — every model under app/Models (and in app/ for older apps)
+    |         [App\Models\User::class, ...] — only these
+    |         false — none: map models below in this file only
+    |
+    | A model mapped under sync.models below always uses this file's mapping.
+    */
+    'discovery' => [
+        'models' => null,
     ],
 
     'sync' => [

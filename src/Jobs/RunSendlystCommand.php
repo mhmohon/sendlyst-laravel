@@ -24,6 +24,8 @@ class RunSendlystCommand implements ShouldQueue
 
     public function handle(CommandRunner $runner): void
     {
+        app(\Sendlyst\Laravel\SendlystManager::class)->ensureConfigured();
+
         $runner->run($this->command);
     }
 }

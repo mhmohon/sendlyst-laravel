@@ -32,6 +32,31 @@ SENDLYST_DISPATCH=queue               # queue (recommended, needs a worker) | sy
 
 Verify: `php artisan sendlyst:status`.
 
+## Set up sync from Sendlyst (0.6+)
+
+With the package installed and `SENDLYST_API_KEY` / `SENDLYST_BASE_URL` set, you do not have
+to edit `config/sendlyst.php`. In Sendlyst open **Integrations → your app → Set up sync**:
+
+1. Tick what the app has: users, plans, subscriptions, payments.
+2. Pick the model that holds each, and the column for each field. Sendlyst guesses most of it.
+3. **Preview 5 rows**: the app builds them itself under the unsaved setup.
+4. **Save**, then **Sync existing data**.
+
+The app fetches the setup on `sendlyst:poll` (every minute; the scheduler must run) or at once
+when Sendlyst can reach `/sendlyst/commands`. New and changed rows sync as they happen in new
+requests; restart queue workers (`php artisan horizon:terminate`) so they observe new models too.
+
+What Sendlyst can see and ask for is limited:
+
+- It gets model names, tables and column **names and types**, never values (except the 5 preview
+  rows you ask for, built from the columns you mapped).
+- Password, token, secret, API key, two-factor and similar columns, and each model's `$hidden`
+  columns, are never listed and cannot be mapped.
+- The app checks every mapping it receives: only listed models and columns, no relation paths,
+  known pipes only. Anything else is refused and reported back.
+- `sendlyst.discovery.models` limits the models offered (`null` = all of `app/Models`, a list,
+  or `false` for none). A model mapped in `config/sendlyst.php` always uses that mapping.
+
 ## Sync a model
 
 Option 1 — trait (models you own):

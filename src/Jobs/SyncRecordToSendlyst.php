@@ -35,6 +35,8 @@ class SyncRecordToSendlyst implements ShouldQueue
 
     public function handle(SendlystManager $sendlyst): void
     {
+        $sendlyst->ensureConfigured();
+
         try {
             $result = $sendlyst->resource($this->kind)->upsertBatch([$this->record], $this->backfill);
         } catch (ValidationException $e) {

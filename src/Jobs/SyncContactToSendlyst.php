@@ -36,6 +36,8 @@ class SyncContactToSendlyst implements ShouldQueue
 
     public function handle(SendlystClient $client): void
     {
+        app(\Sendlyst\Laravel\SendlystManager::class)->ensureConfigured();
+
         try {
             $result = $this->backfill
                 ? ($client->contacts()->upsertBatch([$this->contact], true)->results[0] ?? new \Sendlyst\Dto\ItemResult(0, 'rejected'))

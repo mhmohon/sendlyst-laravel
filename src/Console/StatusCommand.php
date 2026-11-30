@@ -21,7 +21,7 @@ class StatusCommand extends Command
     public function handle(SendlystManager $sendlyst): int
     {
         if (! $sendlyst->enabled()) {
-            $this->error('Sendlyst is disabled or SENDLYST_API_KEY is missing (check config/sendlyst.php and your .env).');
+            $this->error($sendlyst->disabledReason());
 
             return self::FAILURE;
         }

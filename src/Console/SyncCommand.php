@@ -44,7 +44,7 @@ class SyncCommand extends Command
     public function handle(SendlystManager $sendlyst): int
     {
         if (! $sendlyst->enabled() && ! $this->option('dry-run')) {
-            $this->error('Sendlyst is disabled or SENDLYST_API_KEY is missing.');
+            $this->error($sendlyst->disabledReason());
 
             return self::FAILURE;
         }

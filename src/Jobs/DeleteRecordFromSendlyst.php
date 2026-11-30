@@ -30,6 +30,8 @@ class DeleteRecordFromSendlyst implements ShouldQueue
 
     public function handle(SendlystManager $sendlyst): void
     {
+        $sendlyst->ensureConfigured();
+
         $sendlyst->resource($this->kind)->delete($this->externalId);
     }
 }

@@ -30,6 +30,8 @@ class DeleteContactFromSendlyst implements ShouldQueue
 
     public function handle(SendlystClient $client): void
     {
+        app(\Sendlyst\Laravel\SendlystManager::class)->ensureConfigured();
+
         $client->contacts()->delete($this->externalId);
     }
 }
