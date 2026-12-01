@@ -1,7 +1,7 @@
 {
     "name": "sendlyst/laravel",
     "description": "Laravel bridge for the Sendlyst SDK: model observers, queued sync jobs, and an sendlyst:sync backfill command.",
-    "version": "0.6.1",
+    "version": "0.8.0",
     "type": "library",
     "license": "MIT",
     "keywords": ["sendlyst", "laravel", "sdk", "sync"],

@@ -2,9 +2,9 @@
 
 namespace Sendlyst\Laravel\Tests;
 
-use Illuminate\Support\Facades\Queue;
 use Sendlyst\Laravel\Jobs\SyncContactToSendlyst;
 use Sendlyst\Laravel\Tests\Support\PlainUser;
+use Illuminate\Support\Facades\Queue;
 
 class ConfigMappingTest extends TestCase
 {
@@ -36,6 +36,21 @@ class ConfigMappingTest extends TestCase
                 'attributes' => ['role' => 'admin'],
             ];
         });
+    }
+
+    public function test_an_attribute_can_be_sent_under_a_shared_name(): void
+    {
+        Queue::fake();
+        // This app calls it "plan"; Sendlyst's shared name is "tier". "role" keeps its own name.
+        config()->set('sendlyst.sync.models.'.PlainUser::class.'.attributes', ['role', 'tier' => 'plan']);
+
+        $user = PlainUser::create(['email' => 'jane@example.com', 'role' => 'admin', 'plan' => 'pro']);
+
+        Queue::assertPushed(SyncContactToSendlyst::class, fn (SyncContactToSendlyst $job): bool => $job->contact['attributes'] === ['role' => 'admin', 'tier' => 'pro']);
+
+        // The column behind the shared name is what is watched.
+        $user->update(['plan' => 'business']);
+        Queue::assertPushed(SyncContactToSendlyst::class, 2);
     }
 
     public function test_unmapped_attribute_changes_are_skipped(): void

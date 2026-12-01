@@ -2,18 +2,25 @@
 
 namespace Sendlyst\Laravel;
 
-use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Support\ServiceProvider;
 use Sendlyst\Config;
+use Sendlyst\SendlystClient;
 use Sendlyst\Laravel\Console\PollCommand;
 use Sendlyst\Laravel\Console\StatusCommand;
 use Sendlyst\Laravel\Console\SyncCommand;
 use Sendlyst\Laravel\Http\CommandController;
-use Sendlyst\SendlystClient;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\ServiceProvider;
 
 class SendlystServiceProvider extends ServiceProvider
 {
+    /**
+     * This package's version, sent as "sendlyst-laravel/<version>" so Sendlyst knows what the app
+     * can do (renames and cases need 0.7). Before 0.7 the PHP client's version was sent here by mistake.
+     */
+    public const VERSION = '0.8.0';
+
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/sendlyst.php', 'sendlyst');
@@ -27,7 +34,7 @@ class SendlystServiceProvider extends ServiceProvider
                 timeout: (int) ($config['timeout'] ?? 10),
                 maxRetries: (int) ($config['max_retries'] ?? 3),
                 group: ($config['group'] ?? null) ?: null,
-                userAgent: 'engagehub-laravel/'.SendlystClient::VERSION,
+                userAgent: 'engagehub-laravel/'.self::VERSION,
                 commandUrl: self::commandUrl($config),
             ));
         });
@@ -94,6 +101,13 @@ class SendlystServiceProvider extends ServiceProvider
                 true,
             )) {
                 $class::observe(SendlystModelObserver::class);
+            }
+        }
+
+        // Tables mapped attributes are read from: a change there syncs their person again.
+        foreach (array_keys($this->app->make(SendlystManager::class)->relatedWatchers()) as $class) {
+            if (class_exists($class) && is_subclass_of($class, Model::class)) {
+                $class::observe(RelatedModelObserver::class);
             }
         }
     }
