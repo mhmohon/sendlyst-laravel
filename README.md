@@ -16,11 +16,11 @@ Laravel bridge for the Sendlyst SDK: install it in any Laravel app and its users
 
 ```bash
 # Pulls in sendlyst/sendlyst-php (^0.5) automatically
-composer require sendlyst/laravel:^0.10
+composer require sendlyst/laravel:^0.11
 php artisan vendor:publish --tag=sendlyst-config
 ```
 
-Versions come from the `"version"` field in each package's `composer.json`: sendlyst/laravel 0.10.0
+Versions come from the `"version"` field in each package's `composer.json`: sendlyst/laravel 0.11.0
 (matching `SendlystServiceProvider::VERSION`, sent in the User-Agent) and sendlyst/sendlyst-php
 0.5.0 (matching `SendlystClient::VERSION`). Bump a package's field and its constant together when
 it changes. Drop the field once the packages are published from their own git repositories with tags.
@@ -58,6 +58,9 @@ php artisan sendlyst:install --code=hnd_... --url=https://your-sendlyst-host/api
 
 Sendlyst makes the app and a group of the same name, or "Shop 2", "Shop 3"… when the name is
 taken.
+
+The command also reports to Sendlyst's checklist as it goes (0.11+): the Laravel, PHP and
+package versions before the code is used, and what the background work needs at the end.
 
 ## Set up sync from Sendlyst (0.6+)
 
