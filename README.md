@@ -15,14 +15,15 @@ Laravel bridge for the Sendlyst SDK: install it in any Laravel app and its users
 ```
 
 ```bash
-# Pulls in sendlyst/sendlyst-php (^0.3) automatically
-composer require sendlyst/laravel:^0.3
+# Pulls in sendlyst/sendlyst-php (^0.5) automatically
+composer require sendlyst/laravel:^0.9
 php artisan vendor:publish --tag=sendlyst-config
 ```
 
-Versions come from the `"version"` field in each package's `composer.json` (both 0.3.0, matching
-`SendlystClient::VERSION`). Bump all three together on a release. Drop the field once the packages
-are published from their own git repositories with tags.
+Versions come from the `"version"` field in each package's `composer.json`: sendlyst/laravel 0.9.0
+(matching `SendlystServiceProvider::VERSION`, sent in the User-Agent) and sendlyst/sendlyst-php
+0.5.0 (matching `SendlystClient::VERSION`). Bump a package's field and its constant together when
+it changes. Drop the field once the packages are published from their own git repositories with tags.
 
 ```dotenv
 SENDLYST_API_KEY=eh_live_...            # Sendlyst: Integrations → Connect an app
@@ -31,6 +32,20 @@ SENDLYST_DISPATCH=queue               # queue (recommended, needs a worker) | sy
 ```
 
 Verify: `php artisan sendlyst:status`.
+
+## Install with a handoff code (0.9+)
+
+Sendlyst's **Connect an app → Install → Set up with your AI tool** gives a one-time code (30
+minutes, one use) inside a line to paste into an AI coding tool. The tool, or you, runs:
+
+```bash
+composer require sendlyst/laravel
+php artisan sendlyst:install --code=hnd_... --url=https://your-sendlyst-host/api/v1
+```
+
+It swaps the code for the app's API key (`POST /api/v1/handoff`), writes `SENDLYST_API_KEY` and
+`SENDLYST_BASE_URL` to `.env` without printing the key, publishes the config, and runs
+`sendlyst:status`. Using a code makes a new key for the app: the old one stops working.
 
 ## Set up sync from Sendlyst (0.6+)
 

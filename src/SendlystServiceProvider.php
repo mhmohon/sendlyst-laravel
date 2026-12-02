@@ -4,6 +4,7 @@ namespace Sendlyst\Laravel;
 
 use Sendlyst\Config;
 use Sendlyst\SendlystClient;
+use Sendlyst\Laravel\Console\InstallCommand;
 use Sendlyst\Laravel\Console\PollCommand;
 use Sendlyst\Laravel\Console\StatusCommand;
 use Sendlyst\Laravel\Console\SyncCommand;
@@ -19,7 +20,7 @@ class SendlystServiceProvider extends ServiceProvider
      * This package's version, sent as "sendlyst-laravel/<version>" so Sendlyst knows what the app
      * can do (renames and cases need 0.7). Before 0.7 the PHP client's version was sent here by mistake.
      */
-    public const VERSION = '0.8.0';
+    public const VERSION = '0.9.0';
 
     public function register(): void
     {
@@ -79,7 +80,7 @@ class SendlystServiceProvider extends ServiceProvider
         ], 'sendlyst-config');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SyncCommand::class, StatusCommand::class, PollCommand::class]);
+            $this->commands([SyncCommand::class, StatusCommand::class, PollCommand::class, InstallCommand::class]);
 
             // "Sync existing data" in Sendlyst waits for this check-in.
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
